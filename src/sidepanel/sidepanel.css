@@ -77,8 +77,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
-  font-size: 13px;
-  line-height: 1.48;
+  font-size: 14.5px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -95,6 +95,7 @@ a:hover {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 }
 
 /* Top Bar */
@@ -141,14 +142,14 @@ a:hover {
 
 .brand-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .brand-sub {
   margin: 0;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--text-subtle);
 }
 
@@ -213,7 +214,7 @@ a:hover {
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 14px;
   font-family: inherit;
   outline: none;
   transition: border-color 0.15s ease;
@@ -231,7 +232,7 @@ a:hover {
   border-radius: var(--radius-sm);
   background: var(--accent);
   color: #ffffff;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -247,13 +248,34 @@ a:hover {
   cursor: not-allowed;
 }
 
+.danger-btn {
+  padding: 0 14px;
+  border: 1px solid var(--red-border);
+  border-radius: var(--radius-sm);
+  background: var(--red-bg);
+  color: var(--red-text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.danger-btn:hover {
+  opacity: 0.88;
+}
+
+.hidden {
+  display: none !important;
+}
+
 .secondary-btn {
   padding: 7px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -266,7 +288,7 @@ a:hover {
   border: none;
   background: none;
   color: var(--accent-text);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   padding: 0;
@@ -300,6 +322,8 @@ a:hover {
   border-radius: var(--radius);
   padding: 13px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .hero-card {
@@ -316,7 +340,7 @@ a:hover {
 
 .section-title {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -325,7 +349,7 @@ a:hover {
 
 .company-heading {
   margin: 0;
-  font-size: 18px;
+  font-size: 19.5px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -333,14 +357,14 @@ a:hover {
 
 .role-subtitle {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--text-subtle);
 }
 
 .hero-summary {
   margin: 9px 0 8px;
   color: var(--text);
-  font-size: 13px;
+  font-size: 14.5px;
 }
 
 .verdict-box {
@@ -359,13 +383,13 @@ a:hover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .verdict-reason {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -381,14 +405,17 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2.5px 8px;
-  border-radius: 999px;
-  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 12px;
+  font-size: 12.5px;
   font-weight: 650;
+  line-height: 1.35;
   border: 1px solid var(--slate-border);
   background: var(--slate-bg);
   color: var(--slate-text);
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .pill-green {
@@ -433,14 +460,14 @@ a:hover {
 }
 
 .kpi-label {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--text-subtle);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
 .kpi-value {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 700;
   line-height: 1.25;
 }
@@ -469,7 +496,7 @@ a:hover {
   align-items: center;
   gap: 7px;
   font-weight: 600;
-  font-size: 12px;
+  font-size: 13.5px;
 }
 
 .dot {
@@ -484,7 +511,7 @@ a:hover {
 .dot-negative { background: #ef4444; }
 
 .indicator-val {
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--text-muted);
   text-align: right;
 }
@@ -510,7 +537,7 @@ a:hover {
   justify-content: space-between;
   gap: 8px;
   font-weight: 700;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .quarter-metrics {
@@ -518,13 +545,13 @@ a:hover {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 3px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
 .quarter-highlight {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--text-subtle);
 }
 
@@ -547,7 +574,7 @@ a:hover {
 }
 
 .comp-country {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--text-subtle);
   text-transform: uppercase;
@@ -555,26 +582,26 @@ a:hover {
 }
 
 .comp-total {
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 800;
   color: var(--text);
   line-height: 1.25;
 }
 
 .comp-total.unavailable {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-subtle);
 }
 
 .comp-detail {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
 .comp-note {
   margin: 2px 0 0;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--text-subtle);
 }
 
@@ -602,7 +629,7 @@ a:hover {
 
 .pc-title {
   margin: 0 0 5px;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -617,7 +644,7 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--text-muted);
 }
 
@@ -643,18 +670,18 @@ a:hover {
 
 .timeline-title {
   font-weight: 700;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .timeline-date {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--text-subtle);
   white-space: nowrap;
 }
 
 .timeline-desc {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--text-muted);
 }
 
@@ -670,18 +697,18 @@ a:hover {
 
 .news-headline {
   font-weight: 700;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text);
 }
 
 .news-meta {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--text-subtle);
 }
 
 .news-why {
   margin: 0;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--text-muted);
 }
 
@@ -697,20 +724,20 @@ a:hover {
 
 .body-text {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
 .tiny-note {
   margin: 7px 0 0;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--text-subtle);
 }
 
 /* Sources & Footer */
 .sources-details summary {
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-muted);
   user-select: none;
@@ -722,7 +749,7 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .footer-meta {
@@ -731,7 +758,7 @@ a:hover {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--text-subtle);
   padding: 4px 2px;
 }
@@ -743,7 +770,7 @@ a:hover {
   background: var(--amber-bg);
   border: 1px solid var(--amber-border);
   color: var(--amber-text);
-  font-size: 12px;
+  font-size: 13.5px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -757,13 +784,13 @@ a:hover {
 
 .state-card h2 {
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: 16.5px;
 }
 
 .state-card p {
   margin: 0 0 14px;
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .demo-btn-row {
@@ -782,7 +809,7 @@ a:hover {
 
 .error-card p {
   margin: 4px 0 10px;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 /* Loading Skeleton */
@@ -866,7 +893,7 @@ a:hover {
 
 .settings-header h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 17.5px;
 }
 
 .settings-form {
@@ -882,7 +909,7 @@ a:hover {
 }
 
 .field label {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
@@ -895,7 +922,7 @@ a:hover {
 
 .field-hint {
   margin: 0;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--text-subtle);
 }
 
@@ -920,7 +947,7 @@ a:hover {
 .toggle-field small {
   font-weight: 400;
   color: var(--text-subtle);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .toggle-field input[type='checkbox'] {
@@ -950,7 +977,7 @@ a:hover {
 
 .fallback-details summary {
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 650;
   color: var(--text);
   user-select: none;
@@ -973,7 +1000,7 @@ a:hover {
   background: var(--accent-soft);
   border: 1px solid var(--border);
   color: var(--accent-text);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 @media (max-width: 340px) {

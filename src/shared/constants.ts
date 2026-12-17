@@ -15,7 +15,7 @@ export const DEFAULT_FALLBACK_MODELS: Record<'groq' | 'openrouter', string> = {
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   apiKey: '',
   model: 'gemini-2.5-flash',
-  autoAnalyze: false, // Free-tier friendly default: click Analyze for jobs you care about
+  autoAnalyzeOnSwitch: false, // Never auto-runs on open; manual Analyze by default
   cacheTtlHours: 168, // 7 days
   enablePublicDataApis: true,
   tavilyApiKey: '',

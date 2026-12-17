@@ -47,9 +47,14 @@ function scheduleScan(delayMs = 450): void {
 }
 
 // Respond immediately when the side panel or service worker requests current page job info
+// (without re-broadcasting JOB_DETECTED so opening the side panel never double-fires)
 chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResponse) => {
   if (message?.type === 'EXTRACT_JOB_NOW') {
-    const fresh = scanAndNotify(false) ?? lastJob;
+    const fresh = detectJobContext(document, window.location.href) ?? lastJob;
+    if (fresh) {
+      lastJob = fresh;
+      lastSignature = buildSignature(fresh);
+    }
     sendResponse({ ok: true, job: fresh });
     return true;
   }

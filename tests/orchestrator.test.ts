@@ -196,4 +196,24 @@ describe('Hybrid research orchestrator failover chain', () => {
     expect(intel.topNews12m).toHaveLength(1);
     expect(intel.topNews12m[0].headline).toContain('Shopify launches new AI tools');
   });
+
+  it('aborts immediately without returning partial info when user clicks Stop', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const mockFetch = createMockFetch({ geminiStatus: 200, groqOk: true });
+
+    await expect(
+      researchCompanyIntel(
+        {
+          ...DEFAULT_SETTINGS,
+          apiKey: 'AIzaGeminiKey',
+          enablePublicDataApis: true,
+        },
+        { companyName: 'Shopify', jobTitle: 'Senior Software Engineer' },
+        { fetchImpl: mockFetch, signal: controller.signal }
+      )
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
 });

@@ -17,8 +17,12 @@ interface TavilyApiResponse {
 async function runSingleTavilyQuery(
   apiKey: string,
   query: string,
-  fetchImpl?: typeof fetch
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal
 ): Promise<TavilyApiResponse | null> {
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted by user', 'AbortError');
+  }
   const doFetch = !fetchImpl || fetchImpl === globalThis.fetch
     ? (u: string, init: RequestInit) => globalThis.fetch(u, init)
     : fetchImpl;
@@ -27,6 +31,7 @@ async function runSingleTavilyQuery(
     const res = await doFetch('https://api.tavily.com/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      ...(signal ? { signal } : {}),
       body: JSON.stringify({
         api_key: apiKey,
         query,
@@ -37,37 +42,35 @@ async function runSingleTavilyQuery(
     });
     if (!res.ok) return null;
     return (await res.json()) as TavilyApiResponse;
-  } catch {
+  } catch (err) {
+    if (signal?.aborted) throw err;
     return null;
   }
 }
 
-/**
- * Runs 2 focused live web searches via Tavily (free tier: 1,000 searches/month)
- * to supply real-time Glassdoor, Levels.fyi (US & Canada), product launches,
- * layoffs, and innovation context when Gemini search grounding is unavailable
- * or when failing over to Groq / OpenRouter.
- */
 export async function gatherTavilyWebContext(params: {
   apiKey: string;
   companyName: string;
   jobTitle: string;
+  signal?: AbortSignal;
   fetchImpl?: typeof fetch;
 }): Promise<TavilySearchBundle> {
   const cleanKey = params.apiKey.trim();
   if (!cleanKey) return { contextText: '', sources: [] };
 
-  const { companyName, jobTitle, fetchImpl } = params;
+  const { companyName, jobTitle, fetchImpl, signal } = params;
   const [bizRes, careerRes] = await Promise.all([
     runSingleTavilyQuery(
       cleanKey,
       `${companyName} business model products 12 month performance new features roadmap layoffs`,
-      fetchImpl
+      fetchImpl,
+      signal
     ),
     runSingleTavilyQuery(
       cleanKey,
       `${companyName} glassdoor rating reviews levels.fyi "${jobTitle || 'Software Engineer'}" salary USA Canada`,
-      fetchImpl
+      fetchImpl,
+      signal
     ),
   ]);
 

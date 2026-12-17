@@ -45,9 +45,15 @@ async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
   timeoutMs = 7000,
-  fetchImpl?: typeof fetch
+  fetchImpl?: typeof fetch,
+  parentSignal?: AbortSignal
 ): Promise<Response> {
+  if (parentSignal?.aborted) {
+    throw new DOMException('Request aborted by user', 'AbortError');
+  }
   const controller = new AbortController();
+  const onParentAbort = () => controller.abort();
+  parentSignal?.addEventListener('abort', onParentAbort, { once: true });
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const reqInit: RequestInit = { ...init, signal: controller.signal };
@@ -57,6 +63,7 @@ async function fetchWithTimeout(
     return await fetchImpl(url, reqInit);
   } finally {
     clearTimeout(timer);
+    parentSignal?.removeEventListener('abort', onParentAbort);
   }
 }
 
@@ -90,13 +97,14 @@ export function isLikelyCompanyMatch(targetCompany: string, candidateName: strin
 
 export async function fetchYahooCompanySnapshot(
   companyName: string,
-  fetchImpl?: typeof fetch
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal
 ): Promise<YahooFinanceSnapshot | undefined> {
   try {
     const searchUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(
       companyName
     )}&quotesCount=6&newsCount=0`;
-    const res = await fetchWithTimeout(searchUrl, { headers: { Accept: 'application/json' } }, 6000, fetchImpl);
+    const res = await fetchWithTimeout(searchUrl, { headers: { Accept: 'application/json' } }, 6000, fetchImpl, signal);
     if (!res.ok) return undefined;
 
     const data = (await res.json()) as {
@@ -134,7 +142,7 @@ export async function fetchYahooCompanySnapshot(
     const chartUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
       equity.symbol
     )}?range=1y&interval=1mo`;
-    const chartRes = await fetchWithTimeout(chartUrl, { headers: { Accept: 'application/json' } }, 6000, fetchImpl);
+    const chartRes = await fetchWithTimeout(chartUrl, { headers: { Accept: 'application/json' } }, 6000, fetchImpl, signal);
     if (chartRes.ok) {
       const chartData = (await chartRes.json()) as {
         chart?: {
@@ -183,7 +191,8 @@ export async function fetchYahooCompanySnapshot(
 
 async function lookupSecCikByTicker(
   ticker: string,
-  fetchImpl?: typeof fetch
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal
 ): Promise<{ cik: string; title: string } | undefined> {
   // Strip exchange suffixes like .TO for SEC lookup (SEC uses US listing ticker)
   const cleanTicker = ticker.toUpperCase().replace(/\.[A-Z]+$/, '');
@@ -194,7 +203,8 @@ async function lookupSecCikByTicker(
       'https://www.sec.gov/files/company_tickers.json',
       { headers: { Accept: 'application/json' } },
       7000,
-      fetchImpl
+      fetchImpl,
+      signal
     );
     if (!res.ok) return undefined;
     const raw = (await res.json()) as Record<
@@ -366,10 +376,11 @@ export function formatCompactUsd(amount: number): string {
 
 export async function fetchSecQuarterlyFinancials(
   ticker: string,
-  fetchImpl?: typeof fetch
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal
 ): Promise<{ quarters: QuarterMetrics[]; entityName?: string; cik?: string }> {
   try {
-    const entry = await lookupSecCikByTicker(ticker, fetchImpl);
+    const entry = await lookupSecCikByTicker(ticker, fetchImpl, signal);
     if (!entry) return { quarters: [] };
 
     const factsUrl = `https://data.sec.gov/api/xbrl/companyfacts/CIK${entry.cik}.json`;
@@ -377,7 +388,8 @@ export async function fetchSecQuarterlyFinancials(
       factsUrl,
       { headers: { Accept: 'application/json' } },
       8000,
-      fetchImpl
+      fetchImpl,
+      signal
     );
     if (!res.ok) return { quarters: [] };
 
@@ -452,13 +464,14 @@ function formatRssDate(raw: string): string {
 export async function fetchGoogleNewsRss(
   query: string,
   limit = 6,
-  fetchImpl?: typeof fetch
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal
 ): Promise<RssNewsItem[]> {
   try {
     const url = `https://news.google.com/rss/search?q=${encodeURIComponent(
       query
     )}&hl=en-US&gl=US&ceid=US:en`;
-    const res = await fetchWithTimeout(url, {}, 6000, fetchImpl);
+    const res = await fetchWithTimeout(url, {}, 6000, fetchImpl, signal);
     if (!res.ok) return [];
     const xml = await res.text();
     return parseGoogleNewsRssXml(xml, limit);
@@ -469,17 +482,25 @@ export async function fetchGoogleNewsRss(
 
 export async function gatherFreePublicLiveData(
   companyName: string,
-  fetchImpl?: typeof fetch
+  fetchImpl?: typeof fetch,
+  signal?: AbortSignal
 ): Promise<PublicLiveData> {
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted by user', 'AbortError');
+  }
   const cleanCompany = companyName.trim();
   const sources: GroundingSource[] = [];
   const sourcesUsed: string[] = [];
 
   const [yahoo, googleNews, layoffNews] = await Promise.all([
-    fetchYahooCompanySnapshot(cleanCompany, fetchImpl),
-    fetchGoogleNewsRss(`"${cleanCompany}" when:1y`, 6, fetchImpl),
-    fetchGoogleNewsRss(`"${cleanCompany}" layoffs OR "job cuts" when:1y`, 3, fetchImpl),
+    fetchYahooCompanySnapshot(cleanCompany, fetchImpl, signal),
+    fetchGoogleNewsRss(`"${cleanCompany}" when:1y`, 6, fetchImpl, signal),
+    fetchGoogleNewsRss(`"${cleanCompany}" layoffs OR "job cuts" when:1y`, 3, fetchImpl, signal),
   ]);
+
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted by user', 'AbortError');
+  }
 
   let secQuarters: QuarterMetrics[] = [];
   let secEntityName: string | undefined;
@@ -491,7 +512,7 @@ export async function gatherFreePublicLiveData(
       url: `https://finance.yahoo.com/quote/${encodeURIComponent(yahoo.ticker)}`,
     });
 
-    const sec = await fetchSecQuarterlyFinancials(yahoo.ticker, fetchImpl);
+    const sec = await fetchSecQuarterlyFinancials(yahoo.ticker, fetchImpl, signal);
     if (sec.quarters.length > 0) {
       secQuarters = sec.quarters;
       secEntityName = sec.entityName;

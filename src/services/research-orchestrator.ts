@@ -21,7 +21,13 @@ export interface ResearchRequest {
 
 export interface OrchestratorDeps {
   fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
   now?: number;
+}
+
+function isAbortError(err: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  return err instanceof Error && err.name === 'AbortError';
 }
 
 function dedupeSources(sources: GroundingSource[]): GroundingSource[] {
@@ -239,15 +245,22 @@ export async function researchCompanyIntel(
   req: ResearchRequest,
   deps: OrchestratorDeps = {}
 ): Promise<CompanyIntel> {
-  const { fetchImpl, now = Date.now() } = deps;
+  const { fetchImpl, signal, now = Date.now() } = deps;
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted by user', 'AbortError');
+  }
   const hasGeminiKey = Boolean(settings.apiKey.trim());
   const hasFallbackLlm =
     settings.fallbackProvider !== 'none' && Boolean(settings.fallbackApiKey.trim());
 
   // 1. Gather zero-cost live public signals (Yahoo Finance + SEC EDGAR + Google News RSS)
   const publicData = settings.enablePublicDataApis
-    ? await gatherFreePublicLiveData(req.companyName, fetchImpl)
+    ? await gatherFreePublicLiveData(req.companyName, fetchImpl, signal)
     : null;
+
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted by user', 'AbortError');
+  }
 
   const publicContextText = publicData ? formatPublicDataContextBlock(publicData) : '';
   const hasUsablePublicData = Boolean(
@@ -263,6 +276,7 @@ export async function researchCompanyIntel(
         apiKey: settings.tavilyApiKey,
         companyName: req.companyName,
         jobTitle: req.jobTitle,
+        signal,
         fetchImpl,
       });
     }
@@ -291,14 +305,20 @@ export async function researchCompanyIntel(
               };
             }
           : undefined,
+        signal,
         fetchImpl,
         now,
       });
 
       return enrichIntelWithVerifiedPublicData(intel, publicData);
     } catch (err: unknown) {
+      if (isAbortError(err, signal)) throw err;
       geminiErrorMsg = err instanceof Error ? err.message : String(err);
     }
+  }
+
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted by user', 'AbortError');
   }
 
   // 3. Automatic Failover LLM: Groq or OpenRouter (+ Tavily + Free Public APIs)
@@ -306,6 +326,10 @@ export async function researchCompanyIntel(
     const tav = settings.tavilyApiKey.trim()
       ? await getTavilyOnce()
       : { contextText: '', sources: [] };
+
+    if (signal?.aborted) {
+      throw new DOMException('Request aborted by user', 'AbortError');
+    }
 
     const combinedContext = [publicContextText, tav.contextText]
       .filter(Boolean)
@@ -333,12 +357,14 @@ export async function researchCompanyIntel(
         failoverReason: geminiErrorMsg
           ? `Gemini unavailable (${geminiErrorMsg.slice(0, 90)}) — switched to fallback.`
           : undefined,
+        signal,
         fetchImpl,
         now,
       });
 
       return enrichIntelWithVerifiedPublicData(fallbackIntel, publicData);
     } catch (fallbackErr: unknown) {
+      if (isAbortError(fallbackErr, signal)) throw fallbackErr;
       const fbMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
       geminiErrorMsg = geminiErrorMsg
         ? `${geminiErrorMsg} | Fallback failed: ${fbMsg}`

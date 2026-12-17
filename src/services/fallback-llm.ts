@@ -20,6 +20,7 @@ export interface FallbackLlmParams {
   groundingSources: GroundingSource[];
   dataSourcesUsed: string[];
   failoverReason?: string;
+  signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   now?: number;
 }
@@ -48,9 +49,14 @@ export async function fetchCompanyIntelFromFallbackLlm(
     groundingSources,
     dataSourcesUsed,
     failoverReason,
+    signal,
     fetchImpl,
     now = Date.now(),
   } = params;
+
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted by user', 'AbortError');
+  }
 
   const cleanKey = apiKey.trim();
   if (!cleanKey) {
@@ -90,6 +96,7 @@ export async function fetchCompanyIntelFromFallbackLlm(
   const res = await doFetch(PROVIDER_ENDPOINTS[provider], {
     method: 'POST',
     headers,
+    ...(signal ? { signal } : {}),
     body: JSON.stringify({
       model: cleanModel,
       temperature: 0.2,

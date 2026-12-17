@@ -149,7 +149,7 @@ export type FallbackLlmProvider = 'none' | 'groq' | 'openrouter';
 export interface ExtensionSettings {
   apiKey: string;
   model: string;
-  autoAnalyze: boolean;
+  autoAnalyzeOnSwitch: boolean;
   cacheTtlHours: number;
   enablePublicDataApis: boolean;
   tavilyApiKey: string;
@@ -178,12 +178,14 @@ export type RuntimeMessage =
   | {
       type: 'FETCH_COMPANY_INTEL';
       payload: {
+        requestId?: string;
         companyName: string;
         jobTitle: string;
         location?: string;
         forceRefresh?: boolean;
       };
     }
+  | { type: 'CANCEL_FETCH'; payload?: { requestId?: string } }
   | { type: 'GET_SETTINGS' }
   | { type: 'SAVE_SETTINGS'; payload: Partial<ExtensionSettings> }
   | { type: 'LIST_MODELS'; payload: { apiKey: string } }

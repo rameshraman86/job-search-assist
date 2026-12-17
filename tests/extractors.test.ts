@@ -42,13 +42,24 @@ describe('Multi-site job posting extractors', () => {
     expect(job).toBeNull();
   });
 
-  it('extracts company and title from Indeed (including ca.indeed.com)', () => {
+  it('extracts company and title from Indeed right pane without picking first left-list card', () => {
     const doc = createDoc(`
       <html>
+        <head><title>Software Engineer Jobs in Toronto | Indeed</title></head>
         <body>
-          <div data-testid="inlineHeader-companyName"><a href="#">Wealthsimple</a></div>
-          <h1 data-testid="jobsearch-JobInfoHeader-title"><span>Staff Software Engineer - job post</span></h1>
-          <div data-testid="inlineHeader-companyLocation">Toronto, ON</div>
+          <div id="mosaic-provider-jobcards">
+            <div class="job_seen_beacon">
+              <h2 class="jobTitle"><a data-jk="first111"><span>Wrong Left Card Role</span></a></h2>
+              <span data-testid="company-name">Wrong Left Corp</span>
+            </div>
+          </div>
+          <div id="jobsearch-ViewjobPaneWrapper">
+            <h2 data-testid="jobsearch-JobInfoHeader-title">
+              <span>Staff Software Engineer</span><span> - job post</span>
+            </h2>
+            <div data-testid="inlineHeader-companyName"><a href="/cmp/Wealthsimple">Wealthsimple 4.1</a></div>
+            <div data-testid="inlineHeader-companyLocation">Toronto, ON</div>
+          </div>
         </body>
       </html>
     `);
@@ -58,6 +69,70 @@ describe('Multi-site job posting extractors', () => {
     expect(job?.companyName).toBe('Wealthsimple');
     expect(job?.jobTitle).toBe('Staff Software Engineer');
     expect(job?.location).toBe('Toronto, ON');
+  });
+
+  it('extracts active vjk job card on Indeed if right detail pane has not mounted yet', () => {
+    const doc = createDoc(`
+      <html>
+        <head><title>Jobs in Canada | Indeed</title></head>
+        <body>
+          <div class="job_seen_beacon">
+            <h2 class="jobTitle"><a data-jk="aaa111"><span>First Role</span></a></h2>
+            <span data-testid="company-name">First Corp</span>
+          </div>
+          <div class="job_seen_beacon">
+            <h2 class="jobTitle"><a data-jk="bbb222"><span>Senior Data Engineer</span></a></h2>
+            <span data-testid="company-name">Clio</span>
+            <div data-testid="text-location">Vancouver, BC</div>
+          </div>
+        </body>
+      </html>
+    `);
+
+    const job = detectJobContext(doc, 'https://ca.indeed.com/jobs?q=data&vjk=bbb222');
+    expect(job?.site).toBe('indeed');
+    expect(job?.companyName).toBe('Clio');
+    expect(job?.jobTitle).toBe('Senior Data Engineer');
+    expect(job?.location).toBe('Vancouver, BC');
+  });
+
+  it('does not falsely detect "Indeed" on Indeed search landing pages', () => {
+    const doc = createDoc(`
+      <html>
+        <head><title>Job Search Canada | Indeed</title></head>
+        <body><h1>Find your next job</h1></body>
+      </html>
+    `);
+
+    const job = detectJobContext(doc, 'https://ca.indeed.com/');
+    expect(job).toBeNull();
+  });
+
+  it('extracts active right-pane job on LinkedIn split view instead of left-column card', () => {
+    const doc = createDoc(`
+      <html>
+        <body>
+          <ul class="scaffold-layout__list-container">
+            <li>
+              <a href="/company/wrongco/">WrongCo</a>
+              <h1>Wrong Role</h1>
+            </li>
+          </ul>
+          <div class="jobs-search__job-details--wrapper">
+            <div class="job-details-jobs-unified-top-card__company-name">
+              <a href="/company/datadog/">Datadog</a>
+            </div>
+            <div class="job-details-jobs-unified-top-card__job-title">
+              <h1>Staff Platform Engineer</h1>
+            </div>
+          </div>
+        </body>
+      </html>
+    `);
+
+    const job = detectJobContext(doc, 'https://www.linkedin.com/jobs/search/?currentJobId=999');
+    expect(job?.companyName).toBe('Datadog');
+    expect(job?.jobTitle).toBe('Staff Platform Engineer');
   });
 
   it('extracts from Built In Toronto using DOM and JSON-LD fallback', () => {

@@ -10,9 +10,11 @@ export function cleanText(value: string | null | undefined): string {
 
 export function cleanCompanyName(raw: string): string {
   let s = cleanText(raw);
-  // Strip common noise suffixes/badges from job sites
-  s = s.replace(/\s*\d+(\.\d+)?\s*★.*$/i, '');
+  // Strip common noise suffixes/badges/ratings from job sites (Indeed, Glassdoor, LinkedIn)
+  s = s.replace(/\s*\d+(\.\d+)?\s*(★|☆|out of 5|stars?).*$/i, '');
   s = s.replace(/\s*\(\d+(\.\d+)?\s*stars?\)/i, '');
+  // Trailing standalone decimal rating like "Shopify 3.9" or "Atlassian4.1"
+  s = s.replace(/\s*\d\.\d\s*$/, '');
   s = s.replace(/\s*·\s*Follow.*$/i, '');
   s = s.replace(/\s*logo$/i, '');
   s = s.replace(/^at\s+/i, '');
@@ -22,15 +24,35 @@ export function cleanCompanyName(raw: string): string {
 
 export function cleanJobTitle(raw: string): string {
   let s = cleanText(raw);
-  s = s.replace(/\s*-\s*job post$/i, '');
+  // Indeed appends "- job post" often in an adjacent span without leading space
+  s = s.replace(/\s*[-–—]\s*job\s*post$/i, '');
   s = s.replace(/\s*\(new\)$/i, '');
+  s = s.replace(/\s*new$/i, '');
   return cleanText(s);
 }
 
-export function queryFirstText(doc: Document, selectors: string[]): string {
+export function queryFirstElement(
+  root: ParentNode,
+  selectors: string[]
+): Element | null {
   for (const selector of selectors) {
     try {
-      const el = doc.querySelector(selector);
+      const el = root.querySelector(selector);
+      if (el) return el;
+    } catch {
+      // Ignore unsupported selector
+    }
+  }
+  return null;
+}
+
+export function queryFirstText(
+  root: ParentNode,
+  selectors: string[]
+): string {
+  for (const selector of selectors) {
+    try {
+      const el = root.querySelector(selector);
       if (!el) continue;
       const text = cleanText(el.textContent);
       if (text) return text;
@@ -42,13 +64,13 @@ export function queryFirstText(doc: Document, selectors: string[]): string {
 }
 
 export function queryFirstAttr(
-  doc: Document,
+  root: ParentNode,
   selectors: string[],
   attr: string
 ): string {
   for (const selector of selectors) {
     try {
-      const el = doc.querySelector(selector);
+      const el = root.querySelector(selector);
       if (!el) continue;
       const val = cleanText(el.getAttribute(attr));
       if (val) return val;
@@ -170,6 +192,7 @@ export function titleCaseSlug(slug: string): string {
 /**
  * Fallback parser for `<title>` patterns like:
  * - "Senior Software Engineer at Stripe | LinkedIn"
+ * - "Senior Software Engineer @ Linear"
  * - "Staff Engineer - Shopify - Toronto, ON | Indeed.com"
  */
 export function parseDocumentTitleFallback(
@@ -182,8 +205,8 @@ export function parseDocumentTitleFallback(
     cleaned = cleanText(cleaned.replace(siteStripPattern, ''));
   }
 
-  // Pattern: "<Role> at <Company>"
-  const atMatch = cleaned.match(/^(.+?)\s+at\s+([^|\-–—]+)$/i);
+  // Pattern: "<Role> at <Company>" or "<Role> @ <Company>"
+  const atMatch = cleaned.match(/^(.+?)\s+(?:at|@)\s+([^|\-–—]+)$/i);
   if (atMatch) {
     const jobTitle = cleanJobTitle(atMatch[1]);
     const companyName = cleanCompanyName(atMatch[2]);

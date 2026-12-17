@@ -23,6 +23,7 @@ export interface GeminiFetchParams {
   location?: string;
   extraLiveContext?: string;
   onSearchRestrictedContext?: () => Promise<{ contextText: string; sources: GroundingSource[]; sourceLabel?: string }>;
+  signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   now?: number;
 }
@@ -57,6 +58,7 @@ export async function fetchCompanyIntelFromGemini(
     location,
     extraLiveContext,
     onSearchRestrictedContext,
+    signal,
     fetchImpl = defaultFetch,
     now = Date.now(),
   } = params;
@@ -88,6 +90,7 @@ export async function fetchCompanyIntelFromGemini(
     }),
     useStrictSchema: true,
     useSearchGrounding: true,
+    signal,
     fetchImpl,
   });
 
@@ -120,6 +123,7 @@ export async function fetchCompanyIntelFromGemini(
         }),
         useStrictSchema: false,
         useSearchGrounding: true,
+        signal,
         fetchImpl,
       });
     } else if (isSearchRestricted) {
@@ -152,6 +156,7 @@ export async function fetchCompanyIntelFromGemini(
         }),
         useStrictSchema: true,
         useSearchGrounding: false,
+        signal,
         fetchImpl,
       });
     } else {
@@ -209,8 +214,13 @@ async function callGenerateContent(opts: {
   prompt: string;
   useStrictSchema: boolean;
   useSearchGrounding: boolean;
+  signal?: AbortSignal;
   fetchImpl: typeof fetch;
 }): Promise<Response> {
+  if (opts.signal?.aborted) {
+    throw new DOMException('Request aborted by user', 'AbortError');
+  }
+
   const endpoint = `${GEMINI_API_BASE}/models/${encodeURIComponent(
     opts.model
   )}:generateContent?key=${encodeURIComponent(opts.apiKey)}`;
@@ -238,20 +248,19 @@ async function callGenerateContent(opts: {
     body.tools = [{ google_search: {} }];
   }
 
-  const doFetch = opts.fetchImpl;
-  if (doFetch === globalThis.fetch) {
-    return globalThis.fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  }
-
-  return doFetch(endpoint, {
+  const reqInit: RequestInit = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  });
+    ...(opts.signal ? { signal: opts.signal } : {}),
+  };
+
+  const doFetch = opts.fetchImpl;
+  if (doFetch === globalThis.fetch) {
+    return globalThis.fetch(endpoint, reqInit);
+  }
+
+  return doFetch(endpoint, reqInit);
 }
 
 export async function testGeminiModel(

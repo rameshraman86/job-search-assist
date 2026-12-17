@@ -12,11 +12,11 @@ import {
   saveSettings,
   setCachedIntel,
 } from '@/shared/storage';
-import type { CompanyIntel, JobContext, RuntimeMessage } from '@/shared/types';
+import type { JobContext, RuntimeMessage } from '@/shared/types';
 
-// In-memory tracking of the latest detected job per tab + deduplication for in-flight API calls
+// In-memory tracking of latest detected job per tab + active cancellable fetch controllers
 const tabJobs = new Map<number, JobContext>();
-const inFlightRequests = new Map<string, Promise<CompanyIntel>>();
+const activeControllers = new Map<string, AbortController>();
 
 // Clicking the extension toolbar icon opens the Side Panel automatically
 chrome.runtime.onInstalled.addListener(() => {
@@ -95,8 +95,22 @@ async function handleMessage(
       };
     }
 
+    case 'CANCEL_FETCH': {
+      const reqId = message.payload?.requestId;
+      if (reqId && activeControllers.has(reqId)) {
+        activeControllers.get(reqId)?.abort();
+        activeControllers.delete(reqId);
+      } else {
+        for (const ctrl of activeControllers.values()) {
+          ctrl.abort();
+        }
+        activeControllers.clear();
+      }
+      return { ok: true };
+    }
+
     case 'FETCH_COMPANY_INTEL': {
-      const { companyName, jobTitle, location, forceRefresh } = message.payload;
+      const { requestId, companyName, jobTitle, location, forceRefresh } = message.payload;
       const cleanCompany = companyName.trim();
       const cleanRole = jobTitle.trim() || 'General Role';
       if (!cleanCompany) {
@@ -105,6 +119,7 @@ async function handleMessage(
 
       const settings = await getSettings();
       const cacheKey = buildCacheKey(cleanCompany, cleanRole);
+      const reqKey = requestId || `${cacheKey}:${Date.now()}`;
 
       if (!forceRefresh) {
         const cached = await getCachedIntel(cleanCompany, cleanRole);
@@ -125,34 +140,43 @@ async function handleMessage(
         };
       }
 
-      // Deduplicate concurrent fetches for the same company + role
-      let pending = inFlightRequests.get(cacheKey);
-      if (!pending) {
-        pending = researchCompanyIntel(settings, {
-          companyName: cleanCompany,
-          jobTitle: cleanRole,
-          location,
-        })
-          .then(async (intel) => {
-            // Only cache full AI briefings (don't lock out a user for 7 days on an emergency no-AI snapshot)
-            if (intel.groundingMode !== 'public_snapshot') {
-              await setCachedIntel(
-                cleanCompany,
-                cleanRole,
-                intel,
-                settings.cacheTtlHours
-              );
-            }
-            return intel;
-          })
-          .finally(() => {
-            inFlightRequests.delete(cacheKey);
-          });
-        inFlightRequests.set(cacheKey, pending);
-      }
+      const controller = new AbortController();
+      activeControllers.set(reqKey, controller);
 
-      const intel = await pending;
-      return { ok: true, intel };
+      try {
+        const intel = await researchCompanyIntel(
+          settings,
+          {
+            companyName: cleanCompany,
+            jobTitle: cleanRole,
+            location,
+          },
+          { signal: controller.signal }
+        );
+
+        if (controller.signal.aborted) {
+          return { ok: false, code: 'ABORTED', error: 'Stopped by user.' };
+        }
+
+        // Only cache full AI briefings (don't lock out a user on an emergency no-AI snapshot)
+        if (intel.groundingMode !== 'public_snapshot') {
+          await setCachedIntel(
+            cleanCompany,
+            cleanRole,
+            intel,
+            settings.cacheTtlHours
+          );
+        }
+
+        return { ok: true, intel };
+      } catch (err: unknown) {
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+          return { ok: false, code: 'ABORTED', error: 'Stopped by user.' };
+        }
+        throw err;
+      } finally {
+        activeControllers.delete(reqKey);
+      }
     }
 
     case 'GET_SETTINGS': {

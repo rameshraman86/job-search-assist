@@ -1,6 +1,7 @@
 import type {
   CompanyIntel,
   CountryCompensation,
+  JobContext,
   PerformanceRating,
 } from '@/shared/types';
 
@@ -127,6 +128,87 @@ export function renderOnboardingState(
   sitesCard.appendChild(pills);
 
   container.append(card, sitesCard);
+}
+
+export function renderReadyToAnalyzeState(
+  container: HTMLElement,
+  opts: {
+    job: JobContext;
+    hasApiKey: boolean;
+    onAnalyze: () => void;
+    onOpenSettings: () => void;
+    onLoadDemo: (key: 'shopify' | 'wealthsimple') => void;
+  }
+): void {
+  container.innerHTML = '';
+
+  const card = el('section', 'card state-card');
+  const badgeRow = el('div', 'demo-btn-row');
+  badgeRow.style.marginTop = '0';
+  badgeRow.style.marginBottom = '10px';
+  badgeRow.appendChild(pill(`Detected on ${opts.job.siteLabel}`, 'accent'));
+  card.appendChild(badgeRow);
+
+  card.appendChild(el('h2', undefined, opts.job.companyName));
+  const roleLine = opts.job.location
+    ? `${opts.job.jobTitle} · ${opts.job.location}`
+    : opts.job.jobTitle;
+  card.appendChild(el('p', undefined, roleLine));
+
+  if (opts.hasApiKey) {
+    const analyzeBtn = el('button', 'primary-btn full-width', 'Analyze Company');
+    analyzeBtn.type = 'button';
+    analyzeBtn.addEventListener('click', opts.onAnalyze);
+    card.appendChild(analyzeBtn);
+  } else {
+    const setupBtn = el('button', 'primary-btn full-width', 'Add API Key to Analyze');
+    setupBtn.type = 'button';
+    setupBtn.addEventListener('click', opts.onOpenSettings);
+    card.appendChild(setupBtn);
+
+    const demoRow = el('div', 'demo-btn-row');
+    const btnShopify = el('button', 'secondary-btn', 'Demo: Shopify');
+    btnShopify.type = 'button';
+    btnShopify.addEventListener('click', () => opts.onLoadDemo('shopify'));
+    const btnWealthsimple = el('button', 'secondary-btn', 'Demo: Wealthsimple');
+    btnWealthsimple.type = 'button';
+    btnWealthsimple.addEventListener('click', () => opts.onLoadDemo('wealthsimple'));
+    demoRow.append(btnShopify, btnWealthsimple);
+    card.appendChild(demoRow);
+  }
+
+  container.appendChild(card);
+}
+
+export function renderStoppedState(
+  container: HTMLElement,
+  opts: {
+    companyName: string;
+    jobTitle: string;
+    onAnalyze: () => void;
+  }
+): void {
+  container.innerHTML = '';
+
+  const card = el('section', 'card state-card');
+  card.appendChild(el('h2', undefined, 'Stopped by User'));
+  const target = opts.companyName
+    ? `${opts.companyName}${opts.jobTitle ? ` (${opts.jobTitle})` : ''}`
+    : 'this company';
+  card.appendChild(
+    el(
+      'p',
+      undefined,
+      `You stopped pulling information for ${target}. Click Analyze below whenever you want to rerun and pull details.`
+    )
+  );
+
+  const rerunBtn = el('button', 'primary-btn full-width', 'Analyze');
+  rerunBtn.type = 'button';
+  rerunBtn.addEventListener('click', opts.onAnalyze);
+  card.appendChild(rerunBtn);
+
+  container.appendChild(card);
 }
 
 export function renderLoadingState(

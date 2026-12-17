@@ -18,6 +18,8 @@ import {
   renderErrorState,
   renderLoadingState,
   renderOnboardingState,
+  renderReadyToAnalyzeState,
+  renderStoppedState,
 } from './render';
 
 const siteStatusEl = document.getElementById('siteStatus') as HTMLElement;
@@ -25,6 +27,7 @@ const inputCompany = document.getElementById('inputCompany') as HTMLInputElement
 const inputRole = document.getElementById('inputRole') as HTMLInputElement;
 const lookupForm = document.getElementById('lookupForm') as HTMLFormElement;
 const btnAnalyze = document.getElementById('btnAnalyze') as HTMLButtonElement;
+const btnStop = document.getElementById('btnStop') as HTMLButtonElement;
 const btnSyncTab = document.getElementById('btnSyncTab') as HTMLButtonElement;
 const btnRefresh = document.getElementById('btnRefresh') as HTMLButtonElement;
 const btnSettings = document.getElementById('btnSettings') as HTMLButtonElement;
@@ -57,6 +60,22 @@ let activeJob: JobContext | null = null;
 let lastAnalyzedSignature = '';
 let lastIntel: CompanyIntel | null = null;
 let activeRequestCounter = 0;
+let activeRequestId: string | null = null;
+let isFetching = false;
+let lastAttemptTarget: { companyName: string; jobTitle: string; location?: string } | null = null;
+
+function setFetchingState(fetching: boolean): void {
+  isFetching = fetching;
+  if (fetching) {
+    btnAnalyze.classList.add('hidden');
+    btnStop.classList.remove('hidden');
+    btnRefresh.disabled = true;
+  } else {
+    btnStop.classList.add('hidden');
+    btnAnalyze.classList.remove('hidden');
+    btnAnalyze.disabled = false;
+  }
+}
 
 async function sendRuntimeMessage<T = Record<string, unknown>>(
   message: RuntimeMessage
@@ -116,7 +135,7 @@ async function loadSettings(): Promise<void> {
   settingApiKey.value = currentSettings.apiKey;
   populateModelSelect(DEFAULT_MODELS, currentSettings.model);
   settingCustomModel.value = '';
-  settingAutoAnalyze.checked = currentSettings.autoAnalyze;
+  settingAutoAnalyze.checked = currentSettings.autoAnalyzeOnSwitch;
   settingCacheTtl.value = String(currentSettings.cacheTtlHours);
   settingPublicApis.checked = currentSettings.enablePublicDataApis;
   settingTavilyKey.value = currentSettings.tavilyApiKey;
@@ -180,11 +199,25 @@ async function analyzeCompany(
   const cleanRole = jobTitle.trim() || 'General Role';
   if (!cleanCompany) return;
 
-  const requestId = ++activeRequestCounter;
-  lastAnalyzedSignature = `${cleanCompany.toLowerCase()}|${cleanRole.toLowerCase()}`;
-  btnAnalyze.disabled = true;
-  btnRefresh.disabled = true;
+  // Cancel any previous in-flight request before starting a new one
+  if (activeRequestId) {
+    void sendRuntimeMessage({
+      type: 'CANCEL_FETCH',
+      payload: { requestId: activeRequestId },
+    }).catch(() => {});
+  }
 
+  const requestCounter = ++activeRequestCounter;
+  const reqId = `req-${Date.now()}-${requestCounter}`;
+  activeRequestId = reqId;
+  lastAttemptTarget = {
+    companyName: cleanCompany,
+    jobTitle: cleanRole,
+    location: opts.location,
+  };
+  lastAnalyzedSignature = `${cleanCompany.toLowerCase()}|${cleanRole.toLowerCase()}`;
+
+  setFetchingState(true);
   renderLoadingState(mainContent, cleanCompany, cleanRole);
 
   try {
@@ -196,6 +229,7 @@ async function analyzeCompany(
     }>({
       type: 'FETCH_COMPANY_INTEL',
       payload: {
+        requestId: reqId,
         companyName: cleanCompany,
         jobTitle: cleanRole,
         location: opts.location,
@@ -203,9 +237,22 @@ async function analyzeCompany(
       },
     });
 
-    if (requestId !== activeRequestCounter) return; // stale request superseded
+    if (requestCounter !== activeRequestCounter) return; // stopped or superseded
+
+    if (res?.code === 'ABORTED') {
+      lastIntel = null;
+      btnRefresh.disabled = true;
+      renderStoppedState(mainContent, {
+        companyName: cleanCompany,
+        jobTitle: cleanRole,
+        onAnalyze: () => void analyzeCompany(cleanCompany, cleanRole, opts),
+      });
+      return;
+    }
 
     if (!res?.ok || !res.intel) {
+      lastIntel = null;
+      btnRefresh.disabled = true;
       renderErrorState(
         mainContent,
         res?.error ?? 'Failed to fetch company briefing.',
@@ -226,7 +273,9 @@ async function analyzeCompany(
       onCopyMarkdown: copyMarkdown,
     });
   } catch (err: unknown) {
-    if (requestId !== activeRequestCounter) return;
+    if (requestCounter !== activeRequestCounter) return;
+    lastIntel = null;
+    btnRefresh.disabled = true;
     const msg = err instanceof Error ? err.message : String(err);
     renderErrorState(mainContent, msg, {
       onRetry: () => void analyzeCompany(cleanCompany, cleanRole, { ...opts, forceRefresh: true }),
@@ -234,18 +283,47 @@ async function analyzeCompany(
       onLoadDemo: loadDemoReport,
     });
   } finally {
-    if (requestId === activeRequestCounter) {
-      btnAnalyze.disabled = false;
+    if (requestCounter === activeRequestCounter) {
+      activeRequestId = null;
+      setFetchingState(false);
     }
   }
 }
 
-function applyDetectedJob(job: JobContext | null, allowAutoFetch = true): void {
+function stopCurrentFetch(): void {
+  if (!isFetching) return;
+  const reqToCancel = activeRequestId;
+  activeRequestCounter++;
+  activeRequestId = null;
+  lastIntel = null;
+  lastAnalyzedSignature = '';
+  setFetchingState(false);
+  btnRefresh.disabled = true;
+
+  if (reqToCancel) {
+    void sendRuntimeMessage({
+      type: 'CANCEL_FETCH',
+      payload: { requestId: reqToCancel },
+    }).catch(() => {});
+  }
+
+  const companyName = lastAttemptTarget?.companyName || inputCompany.value.trim();
+  const jobTitle = lastAttemptTarget?.jobTitle || inputRole.value.trim();
+  const location = lastAttemptTarget?.location || activeJob?.location;
+
+  renderStoppedState(mainContent, {
+    companyName,
+    jobTitle,
+    onAnalyze: () => void analyzeCompany(companyName, jobTitle, { location }),
+  });
+}
+
+function applyDetectedJob(job: JobContext | null, allowAutoFetch = false): void {
   activeJob = job;
 
   if (!job) {
     siteStatusEl.textContent = 'No job posting detected on active tab';
-    if (!lastIntel) {
+    if (!lastIntel && !isFetching) {
       showOnboarding();
     }
     return;
@@ -261,27 +339,44 @@ function applyDetectedJob(job: JobContext | null, allowAutoFetch = true): void {
   if (
     allowAutoFetch &&
     isNewJob &&
-    currentSettings.autoAnalyze &&
+    !isFetching &&
+    currentSettings.autoAnalyzeOnSwitch &&
     hasAnyConfiguredLlm()
   ) {
     void analyzeCompany(job.companyName, job.jobTitle, {
       location: job.location,
     });
-  } else if (!hasAnyConfiguredLlm() && !lastIntel) {
-    showOnboarding();
+    return;
+  }
+
+  if (!isFetching && (!lastIntel || isNewJob)) {
+    lastIntel = null;
+    btnRefresh.disabled = true;
+    renderReadyToAnalyzeState(mainContent, {
+      job,
+      hasApiKey: hasAnyConfiguredLlm(),
+      onAnalyze: () =>
+        void analyzeCompany(job.companyName, job.jobTitle, {
+          location: job.location,
+        }),
+      onOpenSettings: openSettings,
+      onLoadDemo: loadDemoReport,
+    });
   }
 }
 
-async function syncWithActiveTab(): Promise<void> {
+async function syncWithActiveTab(allowAutoFetch = false): Promise<void> {
   try {
     const res = await sendRuntimeMessage<{
       ok: boolean;
       job?: JobContext | null;
       tabUrl?: string;
     }>({ type: 'GET_ACTIVE_JOB' });
-    applyDetectedJob(res?.job ?? null, true);
+    applyDetectedJob(res?.job ?? null, allowAutoFetch);
   } catch {
-    showOnboarding();
+    if (!isFetching && !lastIntel) {
+      showOnboarding();
+    }
   }
 }
 
@@ -301,9 +396,13 @@ lookupForm.addEventListener('submit', (e) => {
   void analyzeCompany(company, role, { location: activeJob?.location });
 });
 
+btnStop.addEventListener('click', () => {
+  stopCurrentFetch();
+});
+
 btnSyncTab.addEventListener('click', () => {
   lastAnalyzedSignature = '';
-  void syncWithActiveTab();
+  void syncWithActiveTab(false);
 });
 
 btnRefresh.addEventListener('click', () => {
@@ -399,7 +498,7 @@ settingsForm.addEventListener('submit', async (e) => {
     payload: {
       apiKey: settingApiKey.value.trim(),
       model: chosenModel,
-      autoAnalyze: settingAutoAnalyze.checked,
+      autoAnalyzeOnSwitch: settingAutoAnalyze.checked,
       cacheTtlHours: Number(settingCacheTtl.value) || DEFAULT_SETTINGS.cacheTtlHours,
       enablePublicDataApis: settingPublicApis.checked,
       tavilyApiKey: settingTavilyKey.value.trim(),
@@ -421,12 +520,18 @@ settingsForm.addEventListener('submit', async (e) => {
 
   closeSettings();
 
-  // If a job is already filled in and we just added an API key, analyze it right away!
-  const company = inputCompany.value.trim();
-  const role = inputRole.value.trim() || 'General Role';
-  if (company && hasAnyConfiguredLlm()) {
-    void analyzeCompany(company, role, { location: activeJob?.location });
-  } else if (!lastIntel) {
+  if (activeJob && !lastIntel && !isFetching) {
+    renderReadyToAnalyzeState(mainContent, {
+      job: activeJob,
+      hasApiKey: hasAnyConfiguredLlm(),
+      onAnalyze: () =>
+        void analyzeCompany(activeJob!.companyName, activeJob!.jobTitle, {
+          location: activeJob!.location,
+        }),
+      onOpenSettings: openSettings,
+      onLoadDemo: loadDemoReport,
+    });
+  } else if (!lastIntel && !isFetching) {
     showOnboarding();
   }
 });
@@ -455,7 +560,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage) => {
 
 // Re-sync whenever user switches tabs or finishes navigating in the active tab
 chrome.tabs.onActivated.addListener(() => {
-  void syncWithActiveTab();
+  void syncWithActiveTab(false);
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
@@ -464,17 +569,17 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
       .query({ active: true, lastFocusedWindow: true })
       .then(([activeTab]) => {
         if (activeTab?.id === tabId) {
-          void syncWithActiveTab();
+          void syncWithActiveTab(false);
         }
       })
       .catch(() => {});
   }
 });
 
-// Initialize Side Panel
+// Initialize Side Panel (never auto-runs on open; populates detected job and waits for Analyze)
 async function init(): Promise<void> {
   await loadSettings();
-  await syncWithActiveTab();
+  await syncWithActiveTab(false);
 }
 
 void init();
