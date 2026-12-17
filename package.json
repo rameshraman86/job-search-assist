@@ -1,0 +1,21 @@
+{
+  "name": "job-intel-extension",
+  "version": "1.0.0",
+  "description": "Chrome Side Panel extension that surfaces concise, live company intelligence alongside job postings on LinkedIn, Indeed, Built In, Greenhouse, Lever, Ashby, Workday, Wellfound, and Glassdoor.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.33",
+    "esbuild": "^0.25.1",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

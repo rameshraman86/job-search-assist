@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Job Intel</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Sticky Top Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span class="bar b1"></span>
+            <span class="bar b2"></span>
+            <span class="bar b3"></span>
+          </div>
+          <div>
+            <h1 class="brand-title">Job Intel</h1>
+            <p class="brand-sub" id="siteStatus">Watching job tabs</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button
+            id="btnSyncTab"
+            class="icon-btn"
+            title="Re-scan current tab"
+            aria-label="Re-scan current tab"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+          <button
+            id="btnRefresh"
+            class="icon-btn"
+            title="Refresh live research (bypass cache)"
+            aria-label="Refresh live research"
+            disabled
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
+          <button
+            id="btnSettings"
+            class="icon-btn"
+            title="Settings & API Key"
+            aria-label="Settings"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Lookup / Detected Job Strip -->
+      <section class="lookup-bar">
+        <form id="lookupForm" class="lookup-form">
+          <div class="lookup-inputs">
+            <input
+              id="inputCompany"
+              type="text"
+              placeholder="Company (e.g. Shopify)"
+              autocomplete="off"
+              aria-label="Company name"
+            />
+            <input
+              id="inputRole"
+              type="text"
+              placeholder="Role (e.g. Senior Software Engineer)"
+              autocomplete="off"
+              aria-label="Job title"
+            />
+          </div>
+          <button id="btnAnalyze" type="submit" class="primary-btn">
+            Analyze
+          </button>
+        </form>
+      </section>
+
+      <!-- Main Dynamic Content -->
+      <main id="mainContent" class="main-content" aria-live="polite"></main>
+
+      <!-- Settings Drawer Overlay -->
+      <aside id="settingsDrawer" class="settings-drawer hidden" aria-label="Settings">
+        <div class="settings-card">
+          <div class="settings-header">
+            <h2>Settings</h2>
+            <button id="btnCloseSettings" class="icon-btn" aria-label="Close settings">✕</button>
+          </div>
+
+          <form id="settingsForm" class="settings-form">
+            <div class="field">
+              <label for="settingApiKey">Gemini API Key</label>
+              <input
+                id="settingApiKey"
+                type="password"
+                placeholder="AIza..."
+                autocomplete="off"
+              />
+              <p class="field-hint">
+                Stored locally in Chrome. Get a key from
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
+              </p>
+            </div>
+
+            <div class="field">
+              <div class="field-row">
+                <label for="settingModel">Gemini Model</label>
+                <div class="field-row">
+                  <button type="button" id="btnLoadModels" class="link-btn">
+                    Load models
+                  </button>
+                  <button type="button" id="btnTestModel" class="link-btn">
+                    Test model
+                  </button>
+                </div>
+              </div>
+              <select id="settingModel"></select>
+              <input
+                id="settingCustomModel"
+                type="text"
+                placeholder="Or enter custom model ID (optional)"
+                class="mt-6"
+              />
+              <p id="modelStatus" class="field-hint"></p>
+            </div>
+
+            <div class="field toggle-field">
+              <label for="settingAutoAnalyze">
+                <span>Auto-analyze detected jobs</span>
+                <small>Free-tier tip: turn OFF to click Analyze manually and conserve daily quota</small>
+              </label>
+              <input id="settingAutoAnalyze" type="checkbox" />
+            </div>
+
+            <div class="field">
+              <label for="settingCacheTtl">Cache Duration</label>
+              <select id="settingCacheTtl">
+                <option value="24">24 hours</option>
+                <option value="168">7 days (Recommended)</option>
+                <option value="720">30 days (Best for Free Tier)</option>
+              </select>
+            </div>
+
+            <div class="field toggle-field">
+              <label for="settingPublicApis">
+                <span>Free Live Public Data APIs</span>
+                <small>Pulls Yahoo Finance (12m stock), SEC EDGAR (last 4 quarters) &amp; Google News RSS with zero API key</small>
+              </label>
+              <input id="settingPublicApis" type="checkbox" />
+            </div>
+
+            <details class="fallback-details">
+              <summary>Free-Tier Fallback Providers (Optional)</summary>
+              <div class="fallback-fields">
+                <div class="field">
+                  <label for="settingTavilyKey">Tavily Web Search API Key (Optional)</label>
+                  <input
+                    id="settingTavilyKey"
+                    type="password"
+                    placeholder="tvly-..."
+                    autocomplete="off"
+                  />
+                  <p class="field-hint">
+                    1,000 free live searches/mo at
+                    <a href="https://app.tavily.com" target="_blank" rel="noopener noreferrer">tavily.com</a>.
+                    Only used when Gemini Search Grounding is restricted or on failover.
+                  </p>
+                </div>
+
+                <div class="field">
+                  <label for="settingFallbackProvider">Fallback LLM (when Gemini hits 429 limit)</label>
+                  <select id="settingFallbackProvider">
+                    <option value="none">None (use Free Public Data Snapshot on limit)</option>
+                    <option value="groq">Groq (Fast Free Tier — Llama 3.3 70B)</option>
+                    <option value="openrouter">OpenRouter (Free Models)</option>
+                  </select>
+                </div>
+
+                <div id="fallbackLlmGroup" class="fallback-fields hidden">
+                  <div class="field">
+                    <label for="settingFallbackApiKey">Fallback API Key</label>
+                    <input
+                      id="settingFallbackApiKey"
+                      type="password"
+                      placeholder="gsk_... or sk-or-..."
+                      autocomplete="off"
+                    />
+                    <p class="field-hint">
+                      Free keys:
+                      <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq Console</a> ·
+                      <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a>
+                    </p>
+                  </div>
+                  <div class="field">
+                    <label for="settingFallbackModel">Fallback Model ID</label>
+                    <input
+                      id="settingFallbackModel"
+                      type="text"
+                      placeholder="llama-3.3-70b-versatile"
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <div class="settings-actions">
+              <button type="submit" class="primary-btn full-width">Save Settings</button>
+            </div>
+          </form>
+
+          <div class="settings-divider"></div>
+
+          <div class="cache-box">
+            <div>
+              <strong>Local Intel Cache</strong>
+              <p id="cacheStatsText" class="field-hint">0 cached company briefings</p>
+            </div>
+            <button type="button" id="btnClearCache" class="secondary-btn">Clear Cache</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>
